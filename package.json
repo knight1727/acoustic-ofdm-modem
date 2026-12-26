@@ -1,0 +1,9 @@
+{
+  "name": "acoustic-ofdm-modem",
+  "version": "1.0.0",
+  "description": "Sends text between two computers with sound: OFDM, soft Viterbi decoding and clock-drift tracking",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node scripts/serve.js", "test": "node --test", "experiments": "node scripts/experiments.js" }
+}

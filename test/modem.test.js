@@ -1,0 +1,10 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { MAX_BYTES, find, receive, send } from '../src/modem.js'; import { crc16, decode, encode, toBits } from '../src/code.js'; import { fft, random } from '../src/dsp.js'; import { room } from '../src/room.js';
+test('FFT matches a direct transform', () => { const r = random(1), x = Array.from({ length: 16 }, r), re = Float64Array.from(x), im = new Float64Array(16); fft(re, im); for (let k = 0; k < 16; k++) { let a = 0, b = 0; x.forEach((v, n) => { a += v * Math.cos(2 * Math.PI * k * n / 16); b -= v * Math.sin(2 * Math.PI * k * n / 16); }); assert.ok(Math.abs(a - re[k]) < 1e-9 && Math.abs(b - im[k]) < 1e-9); } });
+test('CRC-16 gives the published check value', () => assert.equal(crc16(new TextEncoder().encode('123456789')), 0x29b1));
+test('the decoder repairs scattered errors', () => { const bits = toBits([1, 90, 200, 33, 17, 255, 0, 64]), c = encode(bits), s = Float64Array.from(c, (v) => v ? -1 : 1); for (const k of [3, 20, 41, 66, 90, 115]) s[k] *= -1; assert.deepEqual([...decode(s)], [...bits]); });
+test('text, Urdu and the longest message survive an echoing room', () => { for (const [i, t] of ['A', 'ٹرانسفارمر ٹھیک ہے', 'x'.repeat(MAX_BYTES)].entries()) { const g = receive(room(send(t), { snr: 12, echo: 0.4, ppm: 80, seed: i + 1 })); assert.equal(g.text, t); } });
+test('clock difference is measured', () => { const g = receive(room(send('y'.repeat(150)), { snr: 25, echo: 0, ppm: 100, seed: 3 })); assert.ok(Math.abs(Math.abs(g.drift) - 100) < 15, String(g.drift)); });
+test('noise alone never gives a message', () => { for (let s = 0; s < 20; s++) { const r = random(s + 50), x = Float32Array.from({ length: 60000 }, () => r() - 0.5); assert.equal(receive(x).ok, false); } });
+test('a cut message is reported as incomplete', () => { const x = send('z'.repeat(100)); assert.equal(receive(x.subarray(0, 14000)).reason, 'incomplete'); assert.ok(find(x).score > 0.99); });
+test('bad messages are refused', () => { assert.throws(() => send('')); assert.throws(() => send('x'.repeat(201))); });
